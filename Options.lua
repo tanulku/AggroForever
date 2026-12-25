@@ -182,7 +182,7 @@ local function Button(parent, text, w, onClick)
   local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
   b:SetSize(w, 22)
   b:SetText(text)
-  b:SetScript("OnClick", onClick)
+  if onClick then b:SetScript("OnClick", onClick) end
   return b
 end
 
@@ -224,7 +224,7 @@ end
 ---------------------------------------------------------------------------
 local function Build()
   frame = CreateFrame("Frame", "AggroForeverOptions", UIParent, "BackdropTemplate")
-  frame:SetSize(680, 300)
+  frame:SetSize(720, 356)
   frame:SetPoint("CENTER", 0, 40)
   frame:SetFrameStrata("DIALOG")
   frame:SetToplevel(true)
@@ -271,17 +271,12 @@ local function Build()
   sub:SetText("Out-of-combat hostile NPC aggro proximity warning.")
   frame.subtitle = sub
 
-  Heading(page, "Aggro Proximity Glow", 18, -14, 628)
+  -- Left column: Warning
+  Heading(page, "Warning", 20, -14, 318)
 
   local enable = Track(Check(page, "Enable aggro warning", "aggroGlow",
     "Out-of-combat warning when approaching a hostile NPC's estimated aggro radius (amber approaching, pulsing red inside). Watches your target and visible enemy nameplates; hides immediately in combat. 0% CPU when off."))
-  enable:SetPoint("TOPLEFT", 18, -42)
-
-  local testBtn = Button(page, "Test", 72, function()
-    if ns.Aggro then ns.Aggro:Test() end
-  end)
-  testBtn:SetPoint("TOPLEFT", 382, -43)
-  AttachTooltip(testBtn, "Preview the currently selected aggro warning style for 6 seconds. Works even while disabled.")
+  enable:SetPoint("TOPLEFT", 20, -42)
 
   local unlockBtn, resetBtn
 
@@ -298,34 +293,9 @@ local function Build()
     return k == "bar" or k == "both" or k == "framebar"
   end
 
-  unlockBtn = Track(Button(page, "Unlock bar", 94, function()
-    ns:ToggleUnlocked()
-    unlockBtn:Refresh()
-  end))
-  unlockBtn:SetPoint("TOPLEFT", 462, -43)
-  function unlockBtn:Refresh()
-    local usesBar = UsesBarStyle()
-    self:SetText(ns:IsUnlocked() and "Lock bar" or "Unlock bar")
-    self:SetEnabled(usesBar)
-    self:SetAlpha(usesBar and 1 or 0.45)
-  end
-  AttachTooltip(unlockBtn, "Unlock or lock the Proximity Bar to drag it anywhere (or hold Shift and drag directly).")
-
-  resetBtn = Track(Button(page, "Reset bar", 82, function()
-    ns:ResetPosition()
-  end))
-  resetBtn:SetPoint("TOPLEFT", 564, -43)
-  function resetBtn:Refresh()
-    local usesBar = UsesBarStyle()
-    self:SetEnabled(usesBar)
-    self:SetAlpha(usesBar and 1 or 0.45)
-  end
-  AttachTooltip(resetBtn, "Reset the Proximity Bar back to its default screen position.")
-
-  -- Row 2: Style picker + Opacity stepper
   local stylePicker = CreateFrame("Frame", nil, page)
-  stylePicker:SetSize(240, 24)
-  stylePicker:SetPoint("TOPLEFT", 18, -78)
+  stylePicker:SetSize(318, 24)
+  stylePicker:SetPoint("TOPLEFT", 20, -76)
   stylePicker:EnableMouse(true)
   local styleLbl = Text(stylePicker, 12, C.INK)
   styleLbl:SetPoint("LEFT")
@@ -353,8 +323,8 @@ local function Build()
   Track(stylePicker)
 
   local opacityStepper = CreateFrame("Frame", nil, page)
-  opacityStepper:SetSize(186, 24)
-  opacityStepper:SetPoint("LEFT", stylePicker, "RIGHT", 28, 0)
+  opacityStepper:SetSize(318, 24)
+  opacityStepper:SetPoint("TOPLEFT", 20, -110)
   opacityStepper:EnableMouse(true)
   local opLbl = Text(opacityStepper, 12, C.INK)
   opLbl:SetPoint("LEFT")
@@ -362,7 +332,7 @@ local function Build()
   local opPlus = Button(opacityStepper, "+", 24)
   opPlus:SetPoint("RIGHT")
   local opVal = Text(opacityStepper, 12, C.INK, false, "CENTER")
-  opVal:SetWidth(52)
+  opVal:SetWidth(122)
   opVal:SetPoint("RIGHT", opPlus, "LEFT", -4, 0)
   local opMinus = Button(opacityStepper, "-", 24)
   opMinus:SetPoint("RIGHT", opVal, "LEFT", -4, 0)
@@ -381,14 +351,56 @@ local function Build()
   AttachTooltip(opacityStepper, "Maximum opacity for the aggro warning glow or proximity bar (20%–100%, in 10% steps). Updates live during Test.")
   Track(opacityStepper)
 
+  -- Right column: Preview & Bar
+  Heading(page, "Preview & Bar", 366, -14, 318)
+
+  local barTip = Text(page, 11, C.INK_MUTED)
+  barTip:SetPoint("TOPLEFT", 366, -44)
+  barTip:SetWidth(318)
+  barTip:SetSpacing(3)
+  barTip:SetText("Preview any style for 6 seconds, even while off. When a Bar style is active, Shift+Drag the bar or click Unlock bar to move it.")
+
+  local testBtn = Button(page, "Test", 100, function()
+    if ns.Aggro then ns.Aggro:Test() end
+  end)
+  testBtn:SetPoint("TOPLEFT", 366, -111)
+  AttachTooltip(testBtn, "Preview the currently selected aggro warning style for 6 seconds. Works even while disabled.")
+
+  unlockBtn = Track(Button(page, "Unlock bar", 100, function()
+    ns:ToggleUnlocked()
+    unlockBtn:Refresh()
+  end))
+  unlockBtn:SetPoint("LEFT", testBtn, "RIGHT", 9, 0)
+  function unlockBtn:Refresh()
+    local usesBar = UsesBarStyle()
+    self:SetText(ns:IsUnlocked() and "Lock bar" or "Unlock bar")
+    self:SetEnabled(usesBar)
+    self:SetAlpha(usesBar and 1 or 0.45)
+  end
+  AttachTooltip(unlockBtn, "Unlock or lock the Proximity Bar to drag it anywhere (or hold Shift and drag directly).")
+
+  resetBtn = Track(Button(page, "Reset bar", 100, function()
+    ns:ResetPosition()
+  end))
+  resetBtn:SetPoint("LEFT", unlockBtn, "RIGHT", 9, 0)
+  function resetBtn:Refresh()
+    local usesBar = UsesBarStyle()
+    self:SetEnabled(usesBar)
+    self:SetAlpha(usesBar and 1 or 0.45)
+  end
+  AttachTooltip(resetBtn, "Reset the Proximity Bar back to its default screen position.")
+
+  -- Full-width bottom section: How it works
+  Heading(page, "How it works", 20, -152, 664)
+
   local notes = Text(page, 11, C.INK_MUTED)
-  notes:SetPoint("TOPLEFT", 20, -114)
-  notes:SetWidth(624)
+  notes:SetPoint("TOPLEFT", 20, -180)
+  notes:SetWidth(664)
   notes:SetSpacing(3)
   notes:SetText(
-    "Glows amber when approaching a hostile NPC's estimated aggro radius and pulses red once inside. "
-    .. "Turn on enemy nameplates (V) for the best coverage; players, pets, and mobs already in combat are skipped, and warnings hide instantly when combat begins.\n"
-    .. "With a Bar style selected, Shift+Drag the bar directly or click Unlock bar (/aggro unlock) to reposition it. Disabling Aggro Forever unregisters all game events (0% CPU)."
+    "Glows amber as you approach a hostile NPC's estimated aggro radius and pulses red once inside. "
+    .. "Turn on enemy nameplates (V) for the best coverage; players, pets, and mobs already in combat are skipped, and warnings hide instantly when combat starts. "
+    .. "Turning off the warning unregisters all game events (0% CPU)."
   )
 
   frame:SetScript("OnShow", function(self)
