@@ -3,6 +3,7 @@
 ## Notes: Out-of-combat hostile NPC aggro proximity warning (Vignette, Soft Frame, and movable Proximity Bar) for WoW Forever. Type |cffffd100/aggro|r for settings.
 ## Author: tanulku
 ## Version: @project-version@
+## X-Curse-Project-ID: 1902226
 ## SavedVariables: AggroForeverDB
 ## IconTexture: Interface\AddOns\AggroForever\Media\icon
 ## AddonCompartmentFunc: AggroForever_OnCompartmentClick
