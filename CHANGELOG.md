@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3 - Performance & Idle Backoff (2026-12-29)
+
+### Optimized
+- **Idle Backoff (`Aggro.lua`):** Moved the `0.20 s` threat scan to a `C_Timer` ticker and attached `OnUpdate` only while visuals need animation (0 per-frame wakeups when idle).
+- **Caching & Gating (`Aggro.lua`):** Added secret-safe static per-GUID caching (`isPlayer`, `pc`, `level`) on readable GUIDs (keeping dynamic combat/death/faction checks live and clearing on plate removal/`UNIT_LEVEL`/world enter), gated out PvP/Arena instances (keeping dungeons/raids active), and added `0.008` `SetAlpha` delta guards on vignette, soft-frame, and proximity-bar renderers.
+
 ## 1.0.2 - Cleanup & Options Refresh (2026-12-29)
 
 ### Changed & Cleaned Up
