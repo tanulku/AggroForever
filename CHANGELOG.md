@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.1 - Performance, Coexistence & UI Polish (2026-12-29)
+
+### Changed
+- **Paused Settings Opacity (`Options.lua`):** Removed whole-page `0.65` dimming when paused under **Arsenal Forever** (the gold paused header subtitle stays intact) and moved the settings window from `DIALOG` to `MEDIUM` strata.
+
+### Fixed & Optimized
+- **Aggro Scanner (`Aggro.lua`):** Added idle `OnUpdate` sleep, friendly nameplate filtering with `UNIT_FACTION` updates, 5 Hz Proximity Bar text caching, `IsForbidden()` nameplate checks, guarded `CreateColor`, and `TRILINEAR` texture filtering.
+- **Coexistence & Minimap (`Core.lua`, `Options.lua`, `Minimap.lua`):** Switched to dynamic `IsArsenalAggroActive()` coexistence checks, guarded `HideUIPanel` during combat lockdown, added `DragOnUpdate`/`OnHide` minimap cleanup, dynamic pause guard on minimap click, and hidden-button AddOn Compartment anchoring.
+
 ## 1.0.0 - Initial standalone release (2026-12-24)
 
 Standalone extraction of the Aggro Proximity Glow module from Arsenal Forever v1.3.0 for WoW Forever (`Interface: 16001`).
