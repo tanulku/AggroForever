@@ -131,7 +131,7 @@ local function IsPlayerStealthed()
   return (ok and Readable(st) and st == true) and true or false
 end
 
-local function EstimatedAggroRadius(unit)
+local function EstimatedAggroRadius(unit, pLevel, pStealth)
   if not UnitLevel then return nil end
   local ok, mobLevel = pcall(UnitLevel, unit)
   if not (ok and Readable(mobLevel) and type(mobLevel) == "number") then
@@ -142,9 +142,11 @@ local function EstimatedAggroRadius(unit)
     -- Skull (??) mobs are 10+ levels above you; WoW returns -1 so cap conservatively at 45 yd.
     radius = 45
   else
-    radius = Clamp(20 + (mobLevel - PlayerLevel()), 5, 45)
+    radius = Clamp(20 + (mobLevel - (pLevel or PlayerLevel())), 5, 45)
   end
-  if IsPlayerStealthed() then
+  local stealthed = pStealth
+  if stealthed == nil then stealthed = IsPlayerStealthed() end
+  if stealthed then
     radius = math.max(5, radius * STEALTH_FACTOR)
   end
   return radius
@@ -332,8 +334,8 @@ local function ApproachFill(dist, radius, lvl, wantApproach)
 end
 
 -- Returns level (0=safe, 1=caution, 2=danger), radius, dist, mode, exactDist, fill (0..1).
-local function EvaluateUnit(unit, useDisplayEst, wantApproach)
-  local radius = EstimatedAggroRadius(unit)
+local function EvaluateUnit(unit, useDisplayEst, wantApproach, pLevel, pStealth)
+  local radius = EstimatedAggroRadius(unit, pLevel, pStealth)
   if not radius then return 0, nil, nil, "no-level", false, 0 end
   local cautionR = radius + CAUTION_BUFFER
   local outerTarget = wantApproach and math.min(MAX_RANGE_STEP, radius + BAR_APPROACH_BUFFER) or cautionR
@@ -519,7 +521,7 @@ softRight:SetPoint("BOTTOMRIGHT", 0, SOFT_EDGE_H)
 local CORNER_TEX = MEDIA .. "aggro-corner.tga"
 local function MakeCornerTex(point, l, r, t, b)
   local c = softFrame:CreateTexture(nil, "BACKGROUND")
-  c:SetTexture(CORNER_TEX)
+  c:SetTexture(CORNER_TEX, "CLAMP", "CLAMP", "TRILINEAR")
   c:SetBlendMode("ADD")
   c:SetTexCoord(l, r, t, b)
   c:SetPoint(point)
@@ -533,14 +535,14 @@ local softCorners = {
   MakeCornerTex("BOTTOMRIGHT", 1, 0, 1, 0),
 }
 
-local SOFT_COLORS = {
+local SOFT_COLORS = CreateColor and {
   amber = { solid = CreateColor(1.0, 0.65, 0.08, 1), clear = CreateColor(1.0, 0.65, 0.08, 0) },
   red   = { solid = CreateColor(1.0, 0.14, 0.10, 1), clear = CreateColor(1.0, 0.14, 0.10, 0) },
-}
+} or nil
 local lastSoftMode
 
 local function PaintSoftFrame(mode)
-  if mode == lastSoftMode then return end
+  if not SOFT_COLORS or mode == lastSoftMode then return end
   local pal = SOFT_COLORS[mode]
   if not pal then return end
   lastSoftMode = mode
@@ -585,14 +587,14 @@ for s = 1, SEGMENTS do
   local w, h = SEG_W + 2 * SEG_PAD, BAR_H_MAX + 2 * SEG_PAD
 
   local rim = wedge:CreateTexture(nil, "BACKGROUND")
-  rim:SetTexture(tex)
+  rim:SetTexture(tex, "CLAMP", "CLAMP", "TRILINEAR")
   rim:SetTexCoord(0, 1, 0.5, 1)
   rim:SetVertexColor(0, 0, 0, 0.45)
   rim:SetPoint("BOTTOMLEFT", wedge, "BOTTOMLEFT", x0 - SEG_PAD, -SEG_PAD)
   rim:SetSize(w, h)
 
   local face = wedge:CreateTexture(nil, "ARTWORK")
-  face:SetTexture(tex)
+  face:SetTexture(tex, "CLAMP", "CLAMP", "TRILINEAR")
   face:SetTexCoord(0, 1, 0, 0.5)
   face:SetPoint("BOTTOMLEFT", wedge, "BOTTOMLEFT", x0 - SEG_PAD, -SEG_PAD)
   face:SetSize(w, h)
@@ -812,7 +814,7 @@ local function ClearTrigger()
 end
 
 local function IsEnabled()
-  if ns.arsenalAggroActive then return false end
+  if ns.IsArsenalAggroActive and ns:IsArsenalAggroActive() then return false end
   return (ns.db and ns.db.aggroGlow) and true or false
 end
 
@@ -881,11 +883,13 @@ local function ScanThreats()
 
   lastSecret = false
   local wantApproach = UsesBar(ActiveStyle())
+  local pLevel = PlayerLevel()
+  local pStealth = IsPlayerStealthed()
   local bestLevel, bestFill, bestExact = 0, 0, false
   local bestUnit, bestRadius, bestDist, bestMode
 
   if IsAggroCandidate("target") then
-    local lvl, rad, dist, mode, exact, fill = EvaluateUnit("target", true, wantApproach)
+    local lvl, rad, dist, mode, exact, fill = EvaluateUnit("target", true, wantApproach, pLevel, pStealth)
     if lvl > bestLevel or (lvl == bestLevel and fill > bestFill) then
       bestLevel, bestFill, bestExact = lvl, fill, exact
       bestUnit, bestRadius, bestDist, bestMode = "target", rad, dist, mode
@@ -900,7 +904,7 @@ local function ScanThreats()
         isTarget = (ok and Readable(same) and same == true) and true or false
       end
       if not isTarget and IsAggroCandidate(unit) then
-        local lvl, rad, dist, mode, exact, fill = EvaluateUnit(unit, false, wantApproach)
+        local lvl, rad, dist, mode, exact, fill = EvaluateUnit(unit, false, wantApproach, pLevel, pStealth)
         if lvl > bestLevel or (lvl == bestLevel and fill > bestFill) then
           bestLevel, bestFill, bestExact = lvl, fill, exact
           bestUnit, bestRadius, bestDist, bestMode = unit, rad, dist, mode
@@ -931,6 +935,8 @@ local function StopUpdate()
     evFrame:SetScript("OnUpdate", nil)
   end
 end
+
+local lastBarName, lastBarDistRound, lastBarRadRound, lastBarExact
 
 local function OnUpdate(_, elapsed)
   local dt = math.min(elapsed or 0, 0.1)
@@ -993,6 +999,16 @@ local function OnUpdate(_, elapsed)
     dExact = targetExact
   end
 
+  -- Completely idle & invisible: skip sin(), alpha, gradient, and text calls.
+  if testMode == 0 and desiredLevel == 0 and desiredFill == 0
+    and curDanger == 0 and curCaution == 0 and curSoft == 0 and curBarAlpha == 0
+    and not (useBar and unlocked) then
+    if not IsEnabled() or IsBlockedPlayerState() or (not HasTarget() and not next(trackedPlates)) then
+      StopUpdate()
+    end
+    return
+  end
+
   local pulseDanger = opacity * (0.65 + 0.35 * (0.5 + 0.5 * math.sin(now * 5.6)))
   local pulseCaution = opacity * 0.65 * (0.78 + 0.22 * (0.5 + 0.5 * math.sin(now * 2.6)))
 
@@ -1039,6 +1055,7 @@ local function OnUpdate(_, elapsed)
   local barActive = false
   if useBar then
     if testMode == 0 and unlocked and desiredFill == 0 and desiredLevel == 0 then
+      lastBarName, lastBarDistRound, lastBarRadRound, lastBarExact = nil, nil, nil, nil
       ShowBarSample()
     else
       local barAlphaGoal = 0
@@ -1050,11 +1067,20 @@ local function OnUpdate(_, elapsed)
           barAlphaGoal = opacity
         end
         PaintBar(desiredLevel)
-        if dName or dNameSecret then SetBarNameText(barName, dName, dNameRaw, dNameSecret) end
+        local nameKey = dNameSecret and dNameRaw or dName
+        if (dName or dNameSecret) and nameKey ~= lastBarName then
+          lastBarName = nameKey
+          SetBarNameText(barName, dName, dNameRaw, dNameSecret)
+        end
         if dDist and dRadius then
-          local fmt = dExact and "%d / %d yd" or "~%d / %d yd"
-          barDist:SetFormattedText(fmt, math.floor(dDist + 0.5), math.floor(dRadius + 0.5))
-        else
+          local dr = math.floor(dDist + 0.5)
+          local rr = math.floor(dRadius + 0.5)
+          if dr ~= lastBarDistRound or rr ~= lastBarRadRound or dExact ~= lastBarExact then
+            lastBarDistRound, lastBarRadRound, lastBarExact = dr, rr, dExact
+            barDist:SetFormattedText(dExact and "%d / %d yd" or "~%d / %d yd", dr, rr)
+          end
+        elseif lastBarDistRound ~= nil then
+          lastBarDistRound, lastBarRadRound, lastBarExact = nil, nil, nil
           barDist:SetText("")
         end
       end
@@ -1073,6 +1099,7 @@ local function OnUpdate(_, elapsed)
       end
     end
   elseif curBarAlpha > 0 or barHolder:IsShown() then
+    lastBarName, lastBarDistRound, lastBarRadRound, lastBarExact = nil, nil, nil, nil
     ClearBarNow()
   end
 
@@ -1091,15 +1118,29 @@ local function EnsureRunning()
   end
 end
 
+local function IsTrackablePlateUnit(unit)
+  if UnitIsPlayer then
+    local okPl, isPl = pcall(UnitIsPlayer, unit)
+    if okPl and Readable(isPl) and isPl == true then return false end
+  end
+  if UnitCanAttack then
+    local okAtk, atk = pcall(UnitCanAttack, "player", unit)
+    if okAtk and Readable(atk) and atk == false then return false end
+  end
+  return true
+end
+
 local function RescanPlates()
   wipe(trackedPlates)
   if not (C_NamePlate and C_NamePlate.GetNamePlates) then return end
   local ok, plates = pcall(C_NamePlate.GetNamePlates)
   if not ok or type(plates) ~= "table" then return end
   for _, plate in ipairs(plates) do
-    local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
-    if Readable(unit) and type(unit) == "string" then
-      trackedPlates[unit] = true
+    if plate and not (plate.IsForbidden and plate:IsForbidden()) then
+      local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+      if Readable(unit) and type(unit) == "string" and IsTrackablePlateUnit(unit) then
+        trackedPlates[unit] = true
+      end
     end
   end
 end
@@ -1109,13 +1150,25 @@ end
 ---------------------------------------------------------------------------
 evFrame:SetScript("OnEvent", function(_, event, arg1, arg2)
   if event == "NAME_PLATE_UNIT_ADDED" then
-    if Readable(arg1) and type(arg1) == "string" then
+    if Readable(arg1) and type(arg1) == "string" and IsTrackablePlateUnit(arg1) then
       trackedPlates[arg1] = true
       if not IsBlockedPlayerState() then EnsureRunning() end
     end
   elseif event == "NAME_PLATE_UNIT_REMOVED" then
     if Readable(arg1) and type(arg1) == "string" then
       trackedPlates[arg1] = nil
+    end
+  elseif event == "UNIT_FACTION" then
+    if Readable(arg1) and type(arg1) == "string" and arg1:sub(1, 9) == "nameplate" then
+      if IsTrackablePlateUnit(arg1) then
+        trackedPlates[arg1] = true
+        if not IsBlockedPlayerState() then
+          scanAcc = SCAN_INTERVAL
+          EnsureRunning()
+        end
+      else
+        trackedPlates[arg1] = nil
+      end
     end
   elseif event == "PLAYER_TARGET_CHANGED" then
     if not IsBlockedPlayerState() and HasTarget() then
@@ -1151,6 +1204,7 @@ end)
 local EVENTS = {
   "NAME_PLATE_UNIT_ADDED",
   "NAME_PLATE_UNIT_REMOVED",
+  "UNIT_FACTION",
   "PLAYER_TARGET_CHANGED",
   "PLAYER_REGEN_DISABLED",
   "PLAYER_REGEN_ENABLED",

@@ -111,9 +111,12 @@ local function EdgeShade(parent, point, size, vertical, flip, alpha)
     t:SetPoint("BOTTOM" .. point)
     t:SetWidth(size)
   end
-  local dark, clear = CreateColor(c[1], c[2], c[3], alpha), CreateColor(c[1], c[2], c[3], 0)
-  local ok = pcall(t.SetGradient, t, vertical and "VERTICAL" or "HORIZONTAL",
-    flip and dark or clear, flip and clear or dark)
+  local ok = false
+  if CreateColor and t.SetGradient then
+    local dark, clear = CreateColor(c[1], c[2], c[3], alpha), CreateColor(c[1], c[2], c[3], 0)
+    ok = pcall(t.SetGradient, t, vertical and "VERTICAL" or "HORIZONTAL",
+      flip and dark or clear, flip and clear or dark)
+  end
   if not ok then t:SetColorTexture(c[1], c[2], c[3], alpha * 0.4) end
 end
 
@@ -226,7 +229,9 @@ local function Build()
   frame = CreateFrame("Frame", "AggroForeverOptions", UIParent, "BackdropTemplate")
   frame:SetSize(720, 356)
   frame:SetPoint("CENTER", 0, 40)
-  frame:SetFrameStrata("DIALOG")
+  -- Same strata as AggroForeverBar (MEDIUM) with SetToplevel(true) so Test/Unlock
+  -- brings the Proximity Bar cleanly in front of the settings window.
+  frame:SetFrameStrata("MEDIUM")
   frame:SetToplevel(true)
   frame:SetClampedToScreen(true)
   frame:SetMovable(true)
@@ -245,7 +250,7 @@ local function Build()
   header:SetHeight(58)
 
   local logo = header:CreateTexture(nil, "ARTWORK")
-  logo:SetTexture("Interface\\AddOns\\AggroForever\\Media\\minimap")
+  logo:SetTexture("Interface\\AddOns\\AggroForever\\Media\\minimap", "CLAMP", "CLAMP", "TRILINEAR")
   logo:SetSize(44, 44)
   logo:SetPoint("LEFT", 10, 0)
 
@@ -404,8 +409,9 @@ local function Build()
   )
 
   frame:SetScript("OnShow", function(self)
+    local paused = ns.IsArsenalAggroActive and ns:IsArsenalAggroActive() or false
     if self.subtitle then
-      if ns.arsenalAggroActive then
+      if paused then
         self.subtitle:SetText("Paused while Arsenal Forever's Aggro module is on")
         self.subtitle:SetTextColor(C.GOLD[1], C.GOLD[2], C.GOLD[3])
       else
@@ -413,15 +419,17 @@ local function Build()
         self.subtitle:SetTextColor(C.LIGHT_TEXT[1], C.LIGHT_TEXT[2], C.LIGHT_TEXT[3])
       end
     end
-    page:SetAlpha(ns.arsenalAggroActive and 0.65 or 1)
+    page:SetAlpha(paused and 0.65 or 1)
     for _, c in ipairs(self.controls) do c:Refresh() end
   end)
   frame:Hide()
 end
 
 function O:Show()
+  if not ns.db then return end
   if not frame then Build() end
   frame:Show()
+  if frame.Raise then frame:Raise() end
 end
 
 function O:Hide()

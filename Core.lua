@@ -37,11 +37,17 @@ local function IsArsenalLoaded()
 end
 
 local function IsArsenalAggroActive()
-  if not IsArsenalLoaded() then return false end
+  if not ns.arsenalLoaded then return false end
   if type(_G.ArsenalForeverDB) == "table" then
     return _G.ArsenalForeverDB.aggroGlow == true
   end
   return true
+end
+
+function ns:IsArsenalAggroActive()
+  local active = IsArsenalAggroActive()
+  ns.arsenalAggroActive = active
+  return active
 end
 
 local unlocked = false
@@ -93,7 +99,7 @@ local function RegisterSettings()
   open:SetPoint("TOPLEFT", desc, "BOTTOMLEFT", 0, -16)
   open:SetText("Open Aggro Forever settings")
   open:SetScript("OnClick", function()
-    if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+    if SettingsPanel and SettingsPanel:IsShown() and not InCombatLockdown() then HideUIPanel(SettingsPanel) end
     if ns.Options then ns.Options:Show() end
   end)
 
@@ -134,6 +140,8 @@ frame:SetScript("OnEvent", function(_, event, arg)
     elseif ns.arsenalLoaded then
       Print("Arsenal Forever is also enabled and includes Aggro Proximity Glow (currently off in /af > World). Keeping Aggro Forever active; disable one of the two if you prefer.")
     end
+    frame:UnregisterEvent("ADDON_LOADED")
+    frame:UnregisterEvent("PLAYER_LOGIN")
   end
 end)
 
