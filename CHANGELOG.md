@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.4 - Scan Fast Paths & Cleanup (2026-12-29)
+
+### Optimized & Cleaned Up
+- **Threat Scan (`Aggro.lua`):** Hoisted `HasTarget()` to skip `pcall(UnitIsUnit, unit, "target")` when untargeted, added per-scan `scanNilSteps` item skipping in `CheckStep()`, and removed unused locals (`BAR_H_MIN`, `scanAcc`).
+- **Tooling:** Added `.luacheckrc`, `.github/workflows/ci.yml`, and updated `.pkgmeta` ignores.
+
 ## 1.0.3 - Performance & Idle Backoff (2026-12-29)
 
 ### Optimized
