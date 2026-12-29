@@ -19,7 +19,6 @@ ns.DEFAULTS = {
   aggroGlow = true,       -- out-of-combat hostile NPC aggro proximity warning (Aggro.lua)
   aggroStyle = "vignette", -- "vignette", "frame", "bar", "both", or "framebar"
   aggroOpacity = 0.70,    -- max opacity (0.20-1.00, step 0.10)
-  scale = 1.0,            -- Proximity Bar scale
   minimapButton = true,   -- Aggro Forever button on the minimap
   minimapAngle = 275,     -- angle around the minimap
 }
@@ -59,6 +58,7 @@ end
 function ns:SetUnlocked(on)
   unlocked = on and true or false
   if ns.Aggro then ns.Aggro:SetUnlocked(unlocked) end
+  if ns.Options and ns.Options.Refresh then ns.Options:Refresh() end
   Print(unlocked and "Proximity Bar unlocked: drag it, then /aggro lock (or Shift+Left-click the minimap button)."
     or "Proximity Bar locked.")
 end
@@ -75,6 +75,7 @@ end
 function ns:ApplySettings()
   if ns.Minimap then ns.Minimap:Init() end
   if ns.Aggro then ns.Aggro:ApplySettings() end
+  if ns.Options and ns.Options.Refresh then ns.Options:Refresh() end
 end
 
 function ns:OpenSettings()

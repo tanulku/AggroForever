@@ -424,6 +424,12 @@ local function Build()
   frame:Hide()
 end
 
+function O:Refresh()
+  if frame and frame:IsShown() then
+    for _, c in ipairs(frame.controls) do c:Refresh() end
+  end
+end
+
 function O:Show()
   if not ns.db then return end
   if not frame then Build() end

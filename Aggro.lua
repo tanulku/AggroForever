@@ -1,13 +1,13 @@
 -- AggroForever - Out-of-Combat Aggro Proximity Warning
 -- Standalone, modular warning overlay for WoW Forever (Interface: 16001).
--- Supports four selectable styles:
+-- Supports five selectable styles:
 --   "vignette" - Blizzard's native LowHealth screen-edge glow (amber near, pulsing red inside)
 --   "frame"    - Clean 4-edge gradient fade
 --   "bar"      - Movable segmented triangle meter (5 blocks light up green -> yellow -> red)
 --   "both"     - Native Vignette + Proximity Bar together
 --   "framebar" - Soft Frame + Proximity Bar together
--- Evaluates your current target (smooth yard estimate from Display.lua when available)
--- and visible hostile out-of-combat nameplates (level-scaled bracket checks via Items.lua).
+-- Evaluates your current target and visible hostile out-of-combat nameplates
+-- (level-scaled bracket checks via Items.lua).
 -- Zero global leaks, strict issecretvalue safety, and 0% CPU when disabled, in combat,
 -- dead/ghost, on a taxi, or with no hostile units to watch.
 
@@ -91,7 +91,7 @@ local SEG_TEX = MEDIA .. "aggro-seg%d.tga" -- baked rounded, anti-aliased blocks
 local SEG_PAD = 2          -- px padding baked around each block in SEG_TEX
 local BAR_OUTLINE = 1      -- px faint dark edge so blocks read on bright ground
 local BAR_TEXT_H = 13      -- px row for mob name + yards above the wedge
-local BAR_DEFAULT_Y = -124 -- just above CastBar (-170)
+local BAR_DEFAULT_Y = -124 -- default vertical offset below screen center
 local UNLIT = { 0.80, 0.80, 0.80, 0.42 } -- light grey, translucent
 
 -- Block colours along the wedge: green (far) -> yellow (caution) -> red (pull).
@@ -334,27 +334,13 @@ local function ApproachFill(dist, radius, lvl, wantApproach)
 end
 
 -- Returns level (0=safe, 1=caution, 2=danger), radius, dist, mode, exactDist, fill (0..1).
-local function EvaluateUnit(unit, useDisplayEst, wantApproach, pLevel, pStealth)
+local function EvaluateUnit(unit, wantApproach, pLevel, pStealth)
   local radius = EstimatedAggroRadius(unit, pLevel, pStealth)
   if not radius then return 0, nil, nil, "no-level", false, 0 end
   local cautionR = radius + CAUTION_BUFFER
   local outerTarget = wantApproach and math.min(MAX_RANGE_STEP, radius + BAR_APPROACH_BUFFER) or cautionR
 
-  -- Path A: reuse smooth yard estimate from Display.lua for the current target.
-  if useDisplayEst and ns.Display and ns.Display.GetTargetDistance then
-    local dist, isPlus = ns.Display:GetTargetDistance()
-    if Readable(dist) and type(dist) == "number" and not isPlus then
-      local lvl = 0
-      if dist <= radius then
-        lvl = 2
-      elseif dist <= cautionR then
-        lvl = 1
-      end
-      return lvl, radius, dist, "target-est", true, ApproachFill(dist, radius, lvl, wantApproach)
-    end
-  end
-
-  -- Path B: threshold-first bracket checks for nameplates (or target fallback).
+  -- Threshold-first bracket checks for target and nameplates.
   if stepsDirty or #steps == 0 then BuildSteps() end
   local n = #steps
   if n == 0 then return 0, radius, nil, "no-steps", false, 0 end
@@ -557,7 +543,7 @@ local function PaintSoftFrame(mode)
 end
 
 ---------------------------------------------------------------------------
--- Renderer 3: Movable CastBar-style Proximity Bar
+-- Renderer 3: Movable segmented wedge Proximity Bar
 ---------------------------------------------------------------------------
 local barHolder = CreateFrame("Frame", "AggroForeverBar", UIParent)
 barHolder:SetSize(BAR_W + 2 * BAR_OUTLINE, BAR_TEXT_H + 2 + BAR_H_MAX + 2 * BAR_OUTLINE)
@@ -581,7 +567,7 @@ wedge:SetPoint("BOTTOMLEFT", barHolder, "BOTTOMLEFT", BAR_OUTLINE, BAR_OUTLINE)
 local segments = {}
 for s = 1, SEGMENTS do
   local r, g, b = RampColor((SEGMENTS > 1) and ((s - 1) / (SEGMENTS - 1)) or 1)
-  local seg = { r = r, g = g, b = b, cols = {} }
+  local seg = { r = r, g = g, b = b, face = nil }
   local x0 = (s - 1) * (SEG_W + SEG_GAP)
   local tex = string.format(SEG_TEX, s)
   local w, h = SEG_W + 2 * SEG_PAD, BAR_H_MAX + 2 * SEG_PAD
@@ -600,19 +586,17 @@ for s = 1, SEGMENTS do
   face:SetSize(w, h)
   face:SetVertexColor(UNLIT[1], UNLIT[2], UNLIT[3], UNLIT[4])
 
-  seg.cols[1] = face
+  seg.face = face
   segments[s] = seg
 end
 
 local litCount = 0
 local function LightSegment(s, on)
   local seg = segments[s]
-  for _, col in ipairs(seg.cols) do
-    if on then
-      col:SetVertexColor(seg.r, seg.g, seg.b, 1)
-    else
-      col:SetVertexColor(UNLIT[1], UNLIT[2], UNLIT[3], UNLIT[4])
-    end
+  if on then
+    seg.face:SetVertexColor(seg.r, seg.g, seg.b, 1)
+  else
+    seg.face:SetVertexColor(UNLIT[1], UNLIT[2], UNLIT[3], UNLIT[4])
   end
 end
 
@@ -889,7 +873,7 @@ local function ScanThreats()
   local bestUnit, bestRadius, bestDist, bestMode
 
   if IsAggroCandidate("target") then
-    local lvl, rad, dist, mode, exact, fill = EvaluateUnit("target", true, wantApproach, pLevel, pStealth)
+    local lvl, rad, dist, mode, exact, fill = EvaluateUnit("target", wantApproach, pLevel, pStealth)
     if lvl > bestLevel or (lvl == bestLevel and fill > bestFill) then
       bestLevel, bestFill, bestExact = lvl, fill, exact
       bestUnit, bestRadius, bestDist, bestMode = "target", rad, dist, mode
@@ -904,7 +888,7 @@ local function ScanThreats()
         isTarget = (ok and Readable(same) and same == true) and true or false
       end
       if not isTarget and IsAggroCandidate(unit) then
-        local lvl, rad, dist, mode, exact, fill = EvaluateUnit(unit, false, wantApproach, pLevel, pStealth)
+        local lvl, rad, dist, mode, exact, fill = EvaluateUnit(unit, wantApproach, pLevel, pStealth)
         if lvl > bestLevel or (lvl == bestLevel and fill > bestFill) then
           bestLevel, bestFill, bestExact = lvl, fill, exact
           bestUnit, bestRadius, bestDist, bestMode = unit, rad, dist, mode
@@ -1314,7 +1298,7 @@ local function ProbeUnit(unit, wantApproach)
     lv = okLv and (Readable(v) and tostring(v) or "secret") or "err"
   end
   local rad = EstimatedAggroRadius(unit)
-  local lvl, _, dist, mode, exact, fill = EvaluateUnit(unit, unit == "target", wantApproach)
+  local lvl, _, dist, mode, exact, fill = EvaluateUnit(unit, wantApproach)
   print(string.format(
     "  %s (%s): cand=%s rx=%s lv=%s rad=%s -> %s dist=%s%s fill=%.2f mode=%s",
     unit,
