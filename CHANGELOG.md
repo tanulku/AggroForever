@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 - Cleanup & Options Refresh (2026-12-29)
+
+### Changed & Cleaned Up
+- **Aggro & Options (`Aggro.lua`, `Items.lua`, `Core.lua`, `Options.lua`):** Simplified `seg.cols` to `seg.face`, removed unused `ns.FRIEND_ITEMS`, dead `GetTargetDistance` Path A, and unused `DEFAULTS.scale`, updated stale comments, and wired `O:Refresh()` from `SetUnlocked` and `ApplySettings`.
+- **CI Hygiene:** Upgraded workflow to `actions/checkout@v5`.
+
 ## 1.0.1 - Performance, Coexistence & UI Polish (2026-12-29)
 
 ### Changed

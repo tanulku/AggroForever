@@ -1,6 +1,6 @@
 # Aggro Forever
 
-**Version:** `1.0.1`  
+**Version:** `1.0.2`  
 **Target Client:** World of Warcraft Forever (`Interface: 16001`)  
 **Author:** tanulku  
 **License:** MIT (see [LICENSE](LICENSE))  
