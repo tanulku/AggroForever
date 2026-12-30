@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.5 - Secret Nameplate Taint Fix (2026-12-30)
+
+### Fixed
+- **Proximity Bar Secret-Name Taint (`Aggro.lua`):** Fixed `attempt to compare local 'nameKey' (a secret string value)` when a restricted nameplate unit becomes the active threat after a readable mob; `lastBarName` now caches plain strings only while secret nameplate names refresh via a plain integer scan sequence counter (`triggerNameSeq` / `lastBarNameSeq`), and bar sample/clear paths reset cached text state cleanly.
+
 ## 1.0.4 - Scan Fast Paths & Cleanup (2026-12-29)
 
 ### Optimized & Cleaned Up
